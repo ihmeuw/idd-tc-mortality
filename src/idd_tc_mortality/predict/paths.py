@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
+from collections.abc import Iterable
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -11,6 +14,14 @@ STAGE4_DIR      = Path('/mnt/team/rapidresponse/pub/tropical-storms/climada/outp
 TRACKS_DIR      = Path('/mnt/team/rapidresponse/pub/tropical-storms/climada/input/cmip6')
 DIRECT_RISK_DIR = Path('/mnt/team/rapidresponse/pub/tropical-storms/direct_risk')
 STORM_DRAW_DIR  = DIRECT_RISK_DIR / 'storm_draws'
+
+# Observed IBTrACS storm x location deaths: the source of the fit's input.parquet and of
+# the observed series the super-region rake divides by. Upstream adds one date-stamped
+# file per revision; latest_ibtracs_deaths_csv() picks the newest.
+IBTRACS_DEATHS_DIR = DIRECT_RISK_DIR.parent / 'data' / 'ibtracs_deaths'
+IBTRACS_DEATHS_NAME_RE = re.compile(
+    r'ibtracs_stage4b_pafs_admin0_with_deaths_PSH_(\d{8})_sdi_isisland\.csv'
+)
 
 DRAWS_DIR       = Path('/mnt/team/idd/pub/idd_tc_mortality/03-draws/20260514/topsis_winner_v1')
 
@@ -45,6 +56,50 @@ def atomic_write_parquet(df: pd.DataFrame, out_path: Path, **kwargs) -> None:
     tmp_path = out_path.with_suffix(out_path.suffix + '.tmp')
     df.to_parquet(tmp_path, index=False, **kwargs)
     os.replace(tmp_path, out_path)
+
+
+def newest_ibtracs_deaths_name(names: Iterable[str]) -> str:
+    """Return the IBTrACS deaths CSV name with the latest YYYYMMDD stamp.
+
+    Only the model-ready variant counts (``..._PSH_<YYYYMMDD>_sdi_isisland.csv``:
+    person-storm-hours, SDI and the island flag attached); every other name is
+    ignored. The stamp in the name decides, not the modification time: upstream
+    re-saves older files, so mtime does not order the revisions.
+
+    Raises FileNotFoundError when no name matches, and ValueError when a matching
+    name carries a stamp that is not a calendar date.
+    """
+    dated = []
+    for name in names:
+        match = IBTRACS_DEATHS_NAME_RE.fullmatch(name)
+        if match is None:
+            continue
+        digits = match.group(1)
+        try:
+            stamp = date(int(digits[:4]), int(digits[4:6]), int(digits[6:]))
+        except ValueError as err:
+            raise ValueError(f'IBTrACS deaths file {name!r} has an invalid date stamp') from err
+        dated.append((stamp, name))
+    if not dated:
+        raise FileNotFoundError(
+            f'no IBTrACS deaths file named like {IBTRACS_DEATHS_NAME_RE.pattern!r}'
+        )
+    return max(dated)[1]
+
+
+def latest_ibtracs_deaths_csv(directory: Path = IBTRACS_DEATHS_DIR) -> Path:
+    """Path of the newest IBTrACS deaths CSV in ``directory``.
+
+    Selection rule: :func:`newest_ibtracs_deaths_name`. The answer is resolved at
+    call time and changes when upstream adds a file, so a run that uses it must
+    record the returned path with its outputs.
+    """
+    directory = Path(directory)
+    try:
+        name = newest_ibtracs_deaths_name(p.name for p in directory.iterdir())
+    except FileNotFoundError as err:
+        raise FileNotFoundError(f'{err} (directory: {directory})') from err
+    return directory / name
 
 
 def lookup_year_bins(
