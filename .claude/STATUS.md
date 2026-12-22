@@ -1,5 +1,5 @@
 # Project status
-Updated: 2026-10-27
+Updated: 2026-12-22
 
 ## Goals
 Double-hurdle TC mortality pipeline: fit/evaluate/select death models on IBTrACS storm data,
@@ -9,10 +9,13 @@ S2 (P(rate>=threshold | S1=1)), bulk rate, tail rate. Stages: validate → grid 
 select → uncertainty → predict → figures.
 
 ## Orientation
-Selection is COMPLETE and the 2026-08-20 deliverable is SHIPPED. Active work: the CMIP6 vs
-IBTrACS comparability report (v2 published, code committed 2026-10-27) and the re-ship of the
-same model on the CLIMADA stage4b_v3 frames (STAGED on the node, awaiting Bobby's go). The
-figure tooling (2026-09-23) is in place and unchanged.
+Selection is COMPLETE. The latest delivered results are the `2026_10_26_v2000_*` run on the
+CLIMADA stage4b_v3 frames (delivered in Bobby's sense: he pointed colleagues to it on 2026-11-16;
+DECISIONS 2026-12-22). It sits in the node's staging folder and was not copied to rapidresponse
+`direct_risk/`, which still holds the 2026-08-20 files. Bobby says a full redo is coming
+(2026-12-22); its scope and inputs are his, and none of it has started. Open questions are in
+`.claude/QUEUE.md`. The figure tooling (2026-09-23) and the comparability report (v2, 2026-10-27)
+are unchanged.
 
 *The shipped model.* The 20260722 v2000 honest-mean cycle's selection (protocol: DECISIONS
 2026-08-04) produced a trio of q=0.95 intercept-tail models — gamma 7e4c6c32, gpd_cens
@@ -94,7 +97,8 @@ Committed 2026-10-27 as 86f546a. Paths: the module derives `TS` from
 `predict.blend_historical.DR` (no new cluster-path literal); the spec and notes use `${TS}` /
 `${ROOT}` placeholders because the repo is PUBLIC (`gh repo view`, 2026-10-27).
 
-*v3-frames deliverable, STAGED (2026-10-26).* `04-predict/20261026_shipped_v3/_ship_gpd_cens_blend_v3.py`
+*v3-frames deliverable (2026-10-26): the latest delivered run, still in the staging folder.*
+`04-predict/20261026_shipped_v3/_ship_gpd_cens_blend_v3.py`
 (sed-copy of the August ship; same model e7a78b19, same blend/rake path) wrote
 `2026_10_26_v2000_{adjusted_mean,unadjusted}_direct_deaths.{parquet,nc}` + `_model.json` into
 `.../direct_risk_staging/` — NOT copied to rapidresponse `direct_risk/`. Forced input change: the
@@ -104,7 +108,21 @@ used, max |Δ| vs ssp245 ≤ 0.03 by 2100 (a v8 pair appeared the same day). QC 
 7233/5714/3758 vs 7249/5765/3809, rake ratios within 0.99–1.16 (high-income 1.16), Caribbean
 unadjusted +40–47%, UK/Ireland/Canada −23–38%. Slurm: 8 min, 8.7 GB (16G ask).
 
+*Observed-deaths inputs (traced 2026-12-22).* Two separate paths read the IBTrACS deaths CSVs in
+`${TS}/data/ibtracs_deaths/`. (1) The fit: `00-data/20260722_v2000/input.parquet` (1,903 rows) is
+the `PSH_20260711` CSV ingested with `--min-year 2000 --drop-no-wind-exposure`; no provenance file
+sits beside it. (2) The super-region rake: the ship scripts on the node read observed deaths from
+a hard-coded `OBS_CSV`, the `PSH_20260603` file in both delivered runs. For the rake that file and
+`PSH_20260711` are identical; `PSH_20261105`/`PSH_20261130` are not (log 2026-12-22).
+`predict.paths.latest_ibtracs_deaths_csv()` (d974c12) returns the newest file by the date in its
+name; no ship script calls it yet. `viz/shipped_figures.OBS_CSV` and the ingest
+`DEFAULT_SOURCE_CSV` also still name `PSH_20260603`. The deaths CSVs do not feed the CMIP6 CLIMADA
+frames.
+
 ## Recent steps
+- 2026-12-22: traced the inputs behind the delivered results (frames, fit source CSV, rake
+  observed-deaths CSV); recorded the 10_26 run as the latest delivered; added
+  `latest_ibtracs_deaths_csv()` with tests (d974c12, pushed). Nothing rerun.
 - 2026-10-27 (am): ruff-cleaned the comparability module (18 cosmetic findings), routed its one
   absolute path through `DR`, scrubbed cluster paths from the two notes files; committed 86f546a
   (module + tests + pyproject) and 4f9624c (tracking); pushed, origin up to date.
@@ -121,43 +139,15 @@ unadjusted +40–47%, UK/Ireland/Canada −23–38%. Slurm: 8 min, 8.7 GB (16G a
   blend_historical + shipped_figures (global / SR / cumulative from the blend), basin_map port
   (+ knobs notebook; the notebook's GEOS error was a zero-width box). Reconciled the 458k vs 282k
   confusion (mean vs median of the A0 file). Committed as 10f88ba..76b9dc7.
-- 2026-08-20: corrected ship as the A1/A0 blend (`2026_08_20_v2000_*`, 398 locations, rake
-  recomputed on the blend, scenario SDI); all-SR grid figures (ours vs M1); SDI diagnostic.
-- 2026-08-06: four uncertainty cells run; M1 comparison figures; A0-only ship (superseded).
-- 2026-08-04: final selection protocol converged; trio wired, forecast, figured.
 
 ## Next steps
-0. Bobby decides: (a) copy the staged `2026_10_26_v2000_*` deliverable to rapidresponse
-   `direct_risk/` (and confirm SDI s160v7/s161v7 vs the newer v8 pair); (b) raise the six upstream
-   items in the notes with rapidresponse (EP missing / thin 1970s in the IBTrACS CLIMADA land run;
-   TE 1965–69 gap; NA placeholder bins; calibration basin split; bin-constant tracks_per_year for
-   awareness).
-1. Bobby: decide the parked dirt — `select/model_selection.py`,
-   `notebooks/20260714_v2000_sensitivity/decompose.ipynb`,
-   `notebooks/20260722/heavy_tail_simple_and_real.ipynb` (all modified, provenance unknown),
-   `notebooks/20260804/` (in progress; decompose.ipynb 9.5 MB), `notebooks/temp/`, `test.md`,
-   `.claude/selection_{tie_diagnosis,protocol_proposal}.md` — commit, drop, or gitignore.
-2. Bobby: delete / notify downstream about the superseded `direct_risk/2026_08_26_v2000_*` files.
-3. Pre-existing failing test `tests/viz/test_stage_plots.py::test_vet_stage_3x3_layout` (expects 9
-   axes; DEFAULT_VET_CONFIG defines 8 panels) — fix the test or the config.
-4. Decide whether `04-predict/20260804_meanfwd/_*.py` and `20260806_shipped/_*.py` (the only record
-   of the shipped code path, on the node) should be copied into the repo.
-5. Carried: upstream scenario-SDI question; v1985 clone of the selection protocol; push the
-   idd-tools inbox note once that repo's tree is settled.
-6. Optional figure polish: SR grid with the historical band; stage-2 vet against people-storm-hours
-   (the final S2's only covariate; its by-basin panels are flat by construction).
+1. Bobby's answers to `.claude/QUEUE.md` "Waiting on Bobby"; the first three set how the redo's
+   ship reads observed deaths.
+2. The redo Bobby announced 2026-12-22: scope and inputs are his; not started.
+3. Then `.claude/QUEUE.md` "Next".
 
 ## Parking lot
-- cens per-fold k-stability diagnostic; 16-cell diagnostic table + per-stage Hessian conditioning.
-- decompose.ipynb prerequisite: sensitivity runs do not exist for the final models.
-- Old figure sets in `20260804_meanfwd/figures` (picks_*, pick_*, global_*) — Bobby may clear.
-- Feed fleet-measured per-tier costs into packing; consolidate `SUPER_REGIONS`; absolute-path
-  tech debt: the repo is already PUBLIC (gh, 2026-10-27) and `predict/paths.py`,
-  `predict/blend_historical.py`, DECISIONS.md and settings.json carry cluster paths — the two-tier
-  paths.yaml migration is overdue; delete dead fit stage; fix stale
-  `test_run_component.py`; basin random effects; draw-count sufficiency; tighten
-  `fit/orchestrate.py` `_SLURM_RESOURCES`.
-- stage_plots.py carries 24 pre-existing ruff hits (all `Optional[...]`/import-order style).
+See `.claude/QUEUE.md` `## Parked`.
 
 ## Process / skill goals (near-term)
 - Compute both summaries (mean AND median) before calling a discrepancy; plot the actual

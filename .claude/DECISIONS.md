@@ -804,3 +804,34 @@ cluster-path literals; `.claude/cmip6_ibtracs_comparison_{prompt,notes}.md` writ
 paths; there is no paths.yaml yet. The pre-existing literals in `predict/paths.py`,
 `predict/blend_historical.py`, DECISIONS.md and settings.json are parked tech debt (STATUS parking lot).
 **Revisit if:** the two-tier paths.yaml migration lands — then `TS` and the predict constants move there.
+
+## 2026-12-22: "Delivered" means Bobby has pointed people at a run; the 2026_10_26_v2000 run is the latest delivered
+**Decision:** Bobby, 2026-12-22: "I am looking for a loose definition of delivered". A run counts
+as delivered once he has pointed colleagues at it. His 2026-11-16 rake explanation cites
+`04-predict/20261026_shipped_v3/_ship_gpd_cens_blend_v3.py` and the staged
+`2026_10_26_v2000_model.json`, so the `2026_10_26_v2000_*` run (gpd_cens e7a78b19, CLIMADA
+stage4b_v3 admin0/admin1 frames) in `${ROOT}/04-predict/20261026_shipped_v3/direct_risk_staging/`
+is the latest delivered set. It has not been copied to `${TS}/direct_risk/`, which still holds
+`2026_08_20_v2000_*` (stage4b_v2 frames).
+**Why:** Claude twice answered "which results did we ship last" with the August files, reading
+"shipped" as "copied into direct_risk/". Bobby also said a full redo is coming ("We are going to
+have to redo EVERYTHING one more time anyway").
+**Revisit if:** the redo produces a newer run, or Bobby asks for the direct_risk copy (open since
+2026-10-27, with the SDI s160v7/s161v7 vs v8 question).
+
+## 2026-12-22: The rake's observed deaths take the newest IBTrACS deaths CSV, resolved by the date in the file name
+**Decision:** On Bobby's instruction ("fix this so it also takes whatever the newest IBTrACKS data
+is"), `predict.paths.latest_ibtracs_deaths_csv()` returns the
+`ibtracs_stage4b_pafs_admin0_with_deaths_PSH_<YYYYMMDD>_sdi_isisland.csv` file with the latest
+stamp in `${TS}/data/ibtracs_deaths/` (commit d974c12; the directory is derived from the committed
+`DIRECT_RISK_DIR`). The two ship scripts on the node keep their hard-coded `OBS_CSV`
+(`PSH_20260603`) because they are the record of the delivered runs; the next ship script is to
+call the resolver and write the resolved path into model.json.
+**Why:** the rake's observed-deaths path was a literal in node-only scripts, separate from the fit
+input, with no decision behind it. The date in the name decides, not mtime: upstream re-saved
+`PSH_20260711.csv` on 2026-11-05. For the delivered runs the file made no difference (the June and
+July files give the rake identical observed deaths); the November files change three
+super-regions (log 2026-12-22).
+**Revisit if:** upstream changes the file naming; the ship script moves into the repo; or a newer
+CSV lands between a fit's ingest and its ship (the rake would then read a different file than the
+fit).
